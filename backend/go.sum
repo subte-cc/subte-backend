@@ -1,3 +1,5 @@
+github.com/altcha-org/altcha-lib-go/v2 v2.0.0-20260512100103-f14102c7e9bd h1:H50YvQSn3+viIi2/MsQ4GOQppOLRmLAlDmZK+W09428=
+github.com/altcha-org/altcha-lib-go/v2 v2.0.0-20260512100103-f14102c7e9bd/go.mod h1:/2VJWWqioZbdnhO6RGb90emJcq8klLNJIV4rKCwMXco=
 github.com/bytedance/gopkg v0.1.4 h1:oZnQwnX82KAIWb7033bEwtxvTqXcYMxDBaQxo5JJHWM=
 github.com/bytedance/gopkg v0.1.4/go.mod h1:v1zWfPm21Fb+OsyXN2VAHdL6TBb2L88anLQgdyje6R4=
 github.com/bytedance/sonic v1.15.0 h1:/PXeWFaR5ElNcVE84U0dOHjiMHQOwNIx3K4ymzh/uSE=

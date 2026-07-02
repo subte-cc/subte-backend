@@ -2,11 +2,15 @@ package handlers
 
 import (
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"log"
 	"net/http"
 	"strings"
 	"time"
+
+	altcha "github.com/altcha-org/altcha-lib-go/v2"
 
 	subteauth "subte.cc/internal/auth"
 	"subte.cc/internal/config"
@@ -24,11 +28,13 @@ type RegisterRequest struct {
 	Email      string `json:"email" binding:"required"`
 	Password   string `json:"password" binding:"required"`
 	InviteCode string `json:"invite_code"`
+	Altcha     string `json:"altcha" binding:"required"`
 }
 
 type LoginRequest struct {
 	Email    string `json:"email" binding:"required"`
 	Password string `json:"password" binding:"required"`
+	Altcha   string `json:"altcha" binding:"required"`
 }
 
 type LoginResponse struct {
@@ -45,6 +51,30 @@ type AuthConfigResponse struct {
 type PasswordUpdateRequest struct {
 	CurrentPassword string `json:"current_password" binding:"required"`
 	NewPassword     string `json:"new_password" binding:"required"`
+}
+
+func verifyAltcha(payload string, cfg *config.Config) (bool, error) {
+	decoded, err := base64.StdEncoding.DecodeString(payload)
+	if err != nil {
+		return false, err
+	}
+
+	var p altcha.Payload
+	if err := json.Unmarshal(decoded, &p); err != nil {
+		return false, err
+	}
+
+	result, err := altcha.VerifySolution(altcha.VerifySolutionOptions{
+		Challenge:           p.Challenge,
+		Solution:            p.Solution,
+		DeriveKey:           altcha.DeriveKeyPBKDF2(),
+		HMACSignatureSecret: cfg.AltchaHMACKey,
+	})
+	if err != nil {
+		return false, err
+	}
+
+	return result.Verified, nil
 }
 
 func GetAuthConfigHandler(cfg *config.Config) gin.HandlerFunc {
@@ -75,6 +105,12 @@ func CreateUserHandler(pool *pgxpool.Pool, cfg *config.Config) gin.HandlerFunc {
 
 		if len(registerRequest.Password) > 72 {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Password must not exceed 72 characters!"})
+			return
+		}
+
+		ok, err := verifyAltcha(registerRequest.Altcha, cfg)
+		if err != nil || !ok {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid or expired captcha, please try again"})
 			return
 		}
 
@@ -166,6 +202,12 @@ func LoginHandler(pool *pgxpool.Pool, cfg *config.Config) gin.HandlerFunc {
 			return
 		}
 
+		ok, err := verifyAltcha(loginRequest.Altcha, cfg)
+		if err != nil || !ok {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid or expired captcha, please try again"})
+			return
+		}
+
 		user, err := repository.GetUserByEmail(pool, loginRequest.Email)
 		if err != nil {
 			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid credentials"})
@@ -207,10 +249,10 @@ func LogoutHandler(cfg *config.Config) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.SetSameSite(http.SameSiteStrictMode)
 		c.SetCookie("token", "", -1, "/", "", cfg.CookieSecure, true)
+
 		c.JSON(http.StatusOK, gin.H{"message": "Logged out"})
 	}
 }
-
 
 func GetMeHandler(pool *pgxpool.Pool) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -268,7 +310,7 @@ func VerifyAccountHandler(pool *pgxpool.Pool, cfg *config.Config) gin.HandlerFun
 			return
 		}
 
-		c.Redirect(http.StatusFound, cfg.AllowedOrigin+"/login?verified=true")
+		c.Redirect(http.StatusFound, "https://subte.cc/login?verified=true")
 	}
 }
 
@@ -288,6 +330,7 @@ func UserDeleteHandler(pool *pgxpool.Pool, cfg *config.Config) gin.HandlerFunc {
 
 		c.SetSameSite(http.SameSiteStrictMode)
 		c.SetCookie("token", "", -1, "/", "", cfg.CookieSecure, true)
+
 		c.JSON(http.StatusOK, gin.H{"message": "User account deleted successfully"})
 	}
 }
@@ -343,6 +386,7 @@ func UpdateUserPasswordHandler(pool *pgxpool.Pool, cfg *config.Config) gin.Handl
 
 		c.SetSameSite(http.SameSiteStrictMode)
 		c.SetCookie("token", "", -1, "/", "", cfg.CookieSecure, true)
+
 		c.JSON(http.StatusOK, gin.H{"message": "Password updated successfully"})
 	}
 }

@@ -31,6 +31,9 @@ type Config struct {
 	RateLimitAPIRPS   float64
 	RateLimitAPIBurst int
 
+	// ALTCHA
+	AltchaHMACKey string
+
 	// Email Verification
 	ResendAPIKey    string
 	ResendFromEmail string
@@ -66,6 +69,7 @@ func Load() (*Config, error) {
 		RateLimitAuthBurst:   envInt("RATE_LIMIT_AUTH_BURST", 5),
 		RateLimitAPIRPS:      envFloat("RATE_LIMIT_API_RPS", 10),
 		RateLimitAPIBurst:    envInt("RATE_LIMIT_API_BURST", 20),
+		AltchaHMACKey:        os.Getenv("ALTCHA_HMAC_KEY"),
 		ResendAPIKey:         os.Getenv("RESEND_API_KEY"),
 		ResendFromEmail:      os.Getenv("RESEND_FROM_EMAIL"),
 		BaseURL:              os.Getenv("BASE_URL"),
