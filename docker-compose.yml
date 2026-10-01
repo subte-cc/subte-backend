@@ -1,0 +1,62 @@
+services:
+  db:
+    build: ./database
+    container_name: subte-db
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:${DB_EXTERNAL_PORT}:${DB_PORT}"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  backend:
+    build: ./backend
+    container_name: subte-backend
+    ports:
+      - "127.0.0.1:${GIN_EXTERNAL_PORT}:8080"
+    environment:
+      - PORT=8080
+      - DATABASE_URL=${DATABASE_URL}
+      - JWT_SECRET=${JWT_SECRET}
+      - GIN_MODE=${GIN_MODE}
+      - INVITE_REQUIRED=${INVITE_REQUIRED}
+      - INVITE_CODES_PATH=${INVITE_CODES_PATH}
+      - OAUTH_CODEBERG_ENABLED=${OAUTH_CODEBERG_ENABLED}
+      - OAUTH_GITHUB_ENABLED=${OAUTH_GITHUB_ENABLED}
+      - OAUTH_GOOGLE_ENABLED=${OAUTH_GOOGLE_ENABLED}
+      - RATE_LIMIT_GLOBAL_RPS=${RATE_LIMIT_GLOBAL_RPS}
+      - RATE_LIMIT_GLOBAL_BURST=${RATE_LIMIT_GLOBAL_BURST}
+      - RATE_LIMIT_AUTH_RPS=${RATE_LIMIT_AUTH_RPS}
+      - RATE_LIMIT_AUTH_BURST=${RATE_LIMIT_AUTH_BURST}
+      - RATE_LIMIT_API_RPS=${RATE_LIMIT_API_RPS}
+      - RATE_LIMIT_API_BURST=${RATE_LIMIT_API_BURST}
+      - RESEND_API_KEY=${RESEND_API_KEY}
+      - RESEND_FROM_EMAIL=${RESEND_FROM_EMAIL}
+      - BASE_URL=${BASE_URL}
+    depends_on:
+      - db
+    expose:
+      - 8080
+
+
+
+  powerdns:
+    build: ./powerdns
+    restart: unless-stopped
+    container_name: subte-powerdns
+    ports:
+      - "53:53/udp"
+      - "53:53/tcp"
+    depends_on:
+      - db
+    environment:
+      - PDNS_gpgsql_host=db
+      - PDNS_gpgsql_user=${POSTGRES_USER}
+      - PDNS_gpgsql_password=${POSTGRES_PASSWORD}
+      - PDNS_gpgsql_dbname=${POSTGRES_DB}
+      - PDNS_api_key=${PDNS_API_KEY}
+
+volumes:
+  postgres_data:

@@ -61,6 +61,7 @@ func main() {
 	})
 
 	router.GET("/api/auth/config", handlers.GetAuthConfigHandler(cfg))
+	router.GET("/api/auth/challenge", handlers.GetAltchaChallengeHandler(cfg))
 	// Auth endpoints get their own stricter rate limiter, as a treat.
 	authRL := middleware.AuthRateLimiter(cfg)
 	router.POST("/api/auth/register", authRL, handlers.CreateUserHandler(pool, cfg))
