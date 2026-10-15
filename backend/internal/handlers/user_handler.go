@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -51,6 +52,23 @@ type AuthConfigResponse struct {
 type PasswordUpdateRequest struct {
 	CurrentPassword string `json:"current_password" binding:"required"`
 	NewPassword     string `json:"new_password" binding:"required"`
+}
+
+const (
+	sessionDuration = 30 * time.Minute
+)
+
+func setAuthCookies(c *gin.Context, cfg *config.Config, token string, expires time.Time) {
+	maxAge := int(time.Until(expires).Seconds())
+	c.SetSameSite(http.SameSiteStrictMode)
+	c.SetCookie("token", token, maxAge, "/", "", cfg.CookieSecure, true)
+	c.SetCookie("auth_status", strconv.FormatInt(expires.Unix(), 10), maxAge, "/", "", cfg.CookieSecure, false)
+}
+
+func clearAuthCookies(c *gin.Context, cfg *config.Config) {
+	c.SetSameSite(http.SameSiteStrictMode)
+	c.SetCookie("token", "", -1, "/", "", cfg.CookieSecure, true)
+	c.SetCookie("auth_status", "", -1, "/", "", cfg.CookieSecure, false)
 }
 
 func verifyAltcha(payload string, cfg *config.Config) (bool, error) {
@@ -225,10 +243,11 @@ func LoginHandler(pool *pgxpool.Pool, cfg *config.Config) gin.HandlerFunc {
 			return
 		}
 
+		expires := time.Now().Add(sessionDuration)
 		claims := jwt.MapClaims{
 			"user_id": user.ID,
 			"email":   user.Email,
-			"exp":     time.Now().Add(30 * time.Minute).Unix(),
+			"exp":     expires.Unix(),
 		}
 
 		token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
@@ -239,16 +258,14 @@ func LoginHandler(pool *pgxpool.Pool, cfg *config.Config) gin.HandlerFunc {
 			return
 		}
 
-		c.SetSameSite(http.SameSiteStrictMode)
-		c.SetCookie("token", tokenString, int((30 * time.Minute).Seconds()), "/", "", cfg.CookieSecure, true)
+		setAuthCookies(c, cfg, tokenString, expires)
 		c.JSON(http.StatusOK, gin.H{"message": "Login successful"})
 	}
 }
 
 func LogoutHandler(cfg *config.Config) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		c.SetSameSite(http.SameSiteStrictMode)
-		c.SetCookie("token", "", -1, "/", "", cfg.CookieSecure, true)
+		clearAuthCookies(c, cfg)
 
 		c.JSON(http.StatusOK, gin.H{"message": "Logged out"})
 	}
@@ -328,8 +345,7 @@ func UserDeleteHandler(pool *pgxpool.Pool, cfg *config.Config) gin.HandlerFunc {
 			return
 		}
 
-		c.SetSameSite(http.SameSiteStrictMode)
-		c.SetCookie("token", "", -1, "/", "", cfg.CookieSecure, true)
+		clearAuthCookies(c, cfg)
 
 		c.JSON(http.StatusOK, gin.H{"message": "User account deleted successfully"})
 	}
@@ -384,8 +400,7 @@ func UpdateUserPasswordHandler(pool *pgxpool.Pool, cfg *config.Config) gin.Handl
 			return
 		}
 
-		c.SetSameSite(http.SameSiteStrictMode)
-		c.SetCookie("token", "", -1, "/", "", cfg.CookieSecure, true)
+		clearAuthCookies(c, cfg)
 
 		c.JSON(http.StatusOK, gin.H{"message": "Password updated successfully"})
 	}
