@@ -18,13 +18,13 @@ type ResendRequest struct {
 func SendVerificationEmail(apiKey, from, to, token, baseURL string) error {
 	url := "https://api.resend.com/emails"
 
-	verificationLink := fmt.Sprintf("%s/api/auth/verify?token=%s", baseURL, token)
+	verificationLink := fmt.Sprintf("%s/verify?token=%s", baseURL, token)
 
 	body := ResendRequest{
 		From:    from,
 		To:      []string{to},
 		Subject: "Verify your email at subte.cc",
-		Text:    fmt.Sprintf("Hello\n\nClick this link to verify your email at subte.cc:\n%s", verificationLink),
+		Text:    fmt.Sprintf("Hello\n\nClick this link to open the verification page at subte.cc:\n%s\n\nThen click the \"Verify account\" button to verify your email.", verificationLink),
 	}
 
 	jsonBody, err := json.Marshal(body)

@@ -327,7 +327,7 @@ func VerifyAccountHandler(pool *pgxpool.Pool, cfg *config.Config) gin.HandlerFun
 			return
 		}
 
-		c.Redirect(http.StatusFound, "https://subte.cc/login?verified=true")
+		c.Redirect(http.StatusFound, "/login?verified=true")
 	}
 }
 
